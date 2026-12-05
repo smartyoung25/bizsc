@@ -1,8 +1,8 @@
 {
- "collected_at": "2026-12-05T08:00:18+09:00",
+ "collected_at": "2026-12-06T07:43:28+09:00",
  "mode": "live",
- "total": 2088,
- "groups": 1438,
+ "total": 2110,
+ "groups": 1440,
  "sources": [
   {
    "source": "기업마당 (목록 페이지)",
@@ -114,7 +114,7 @@
    "ok": true,
    "count": 2,
    "rendered": true,
-   "discovered_board": "https://www.horsepia.com/hp/pa/pp/main.do?strToken=XXXXX"
+   "discovered_board": "https://www.kra.co.kr/main.do"
   },
   {
    "source": "농협중앙회 · 사업·공모 공고",
@@ -288,9 +288,8 @@
   {
    "source": "한국보건산업진흥원 · 사업·공모 공고",
    "url": "https://www.khidi.or.kr/board?menuId=MENU01108",
-   "ok": false,
-   "count": 0,
-   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\nnavigating to \"https://www.khidi.or.kr/board?menuId=MENU01108\", waiting until \"domcontentloaded\"\n"
+   "ok": true,
+   "count": 11
   },
   {
    "source": "한국환경산업기술원 · 홈페이지 최신 공지",
@@ -314,9 +313,10 @@
   {
    "source": "기술보증기금 · 홈페이지 최신 공지",
    "url": "https://www.kibo.or.kr",
-   "ok": false,
-   "count": 0,
-   "error": "URLError: <urlopen error timed out>"
+   "ok": true,
+   "count": 8,
+   "rendered": true,
+   "discovered_board": "https://www.kibo.or.kr/main/board/boardType01.do"
   },
   {
    "source": "한국산학연협회 · 사업·공모 공고",
@@ -372,8 +372,9 @@
    "source": "소상공인시장진흥공단 · 홈페이지 최신 공지",
    "url": "https://www.semas.or.kr",
    "ok": true,
-   "count": 0,
-   "note": "첫 화면에 공고성 최신글 없음"
+   "count": 5,
+   "rendered": true,
+   "discovered_board": "https://www.semas.or.kr/web/board/webBoardList.kmdc"
   },
   {
    "source": "소상공인24 · 사업·공모 공고",
@@ -478,15 +479,15 @@
  "clusters": [
   {
    "name": "입찰·용역",
-   "count": 71,
+   "count": 73,
    "groups": 47,
    "sources": {
-    "기관 홈페이지": 70,
+    "기관 홈페이지": 72,
     "기업마당": 1
    },
    "types": {
-    "입찰·용역": 54,
-    "기타공지": 17
+    "입찰·용역": 55,
+    "기타공지": 18
    },
    "keywords": [
     "선정",
@@ -499,14 +500,14 @@
   },
   {
    "name": "R&D·기술개발",
-   "count": 177,
+   "count": 179,
    "groups": 120,
    "sources": {
-    "기관 홈페이지": 130,
+    "기관 홈페이지": 132,
     "기업마당": 47
    },
    "types": {
-    "모집·공모": 96,
+    "모집·공모": 98,
     "기타공지": 53,
     "설명회·행사": 15,
     "입찰·용역": 6,
@@ -518,20 +519,20 @@
     "기술개발",
     "연구",
     "선정",
-    "제출",
-    "기후테크·기후에너지환경"
+    "소형·범용장비",
+    "수요조사"
    ]
   },
   {
    "name": "기술사업화·이전",
-   "count": 130,
+   "count": 131,
    "groups": 79,
    "sources": {
-    "기관 홈페이지": 122,
+    "기관 홈페이지": 123,
     "기업마당": 8
    },
    "types": {
-    "모집·공모": 60,
+    "모집·공모": 61,
     "기타공지": 28,
     "입찰·용역": 19,
     "결과발표": 13,
@@ -549,16 +550,16 @@
   },
   {
    "name": "창업·벤처",
-   "count": 317,
+   "count": 328,
    "groups": 143,
    "sources": {
-    "기관 홈페이지": 270,
+    "기관 홈페이지": 281,
     "기업마당": 47
    },
    "types": {
-    "모집·공모": 259,
-    "기타공지": 29,
-    "시행계획": 19,
+    "모집·공모": 268,
+    "기타공지": 30,
+    "시행계획": 20,
     "설명회·행사": 7,
     "입찰·용역": 2,
     "결과발표": 1
@@ -598,25 +599,25 @@
   },
   {
    "name": "농림·식품·해양",
-   "count": 381,
-   "groups": 256,
+   "count": 385,
+   "groups": 257,
    "sources": {
-    "기관 홈페이지": 261,
+    "기관 홈페이지": 265,
     "기업마당": 120
    },
    "types": {
-    "모집·공모": 175,
-    "기타공지": 104,
+    "모집·공모": 176,
+    "기타공지": 105,
     "입찰·용역": 47,
-    "결과발표": 26,
-    "설명회·행사": 24,
+    "결과발표": 27,
+    "설명회·행사": 25,
     "시행계획": 5
    },
    "keywords": [
     "한국식품연구원",
     "입찰",
-    "지정",
     "선정",
+    "지정",
     "유기농업자재",
     "수산자원보호"
    ]
@@ -741,17 +742,17 @@
   },
   {
    "name": "판로·마케팅",
-   "count": 74,
+   "count": 75,
    "groups": 61,
    "sources": {
     "기업마당": 53,
-    "기관 홈페이지": 21
+    "기관 홈페이지": 22
    },
    "types": {
     "모집·공모": 45,
     "시행계획": 14,
     "기타공지": 7,
-    "입찰·용역": 5,
+    "입찰·용역": 6,
     "설명회·행사": 3
    },
    "keywords": [
@@ -813,14 +814,14 @@
   },
   {
    "name": "경영·컨설팅·인증",
-   "count": 124,
-   "groups": 111,
+   "count": 125,
+   "groups": 112,
    "sources": {
-    "기업마당": 107,
+    "기업마당": 108,
     "기관 홈페이지": 17
    },
    "types": {
-    "모집·공모": 89,
+    "모집·공모": 90,
     "기타공지": 18,
     "입찰·용역": 9,
     "설명회·행사": 5,
