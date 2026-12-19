@@ -1,50 +1,55 @@
 {
- "collected_at": "2026-12-19T08:06:42+09:00",
+ "collected_at": "2026-12-20T04:45:45+09:00",
  "mode": "live",
- "total": 2907,
- "groups": 1881,
+ "total": 2904,
+ "groups": 1877,
  "sources": [
   {
-   "source": "기업마당 (목록 페이지)",
-   "ok": true,
-   "count": 450
+   "source": "기업마당",
+   "ok": false,
+   "count": 0,
+   "error": "URLError: <urlopen error timed out>"
   },
   {
    "source": "K-Startup (data.go.kr API)",
    "ok": false,
    "count": 0,
-   "error": "HTTPError: HTTP Error 403: Forbidden (data.go.kr에서 'K-Startup 사업공고' 활용신청 필요)"
+   "error": "URLError: <urlopen error timed out> (data.go.kr에서 'K-Startup 사업공고' 활용신청 필요)"
   },
   {
    "source": "농림축산식품부 · 홈페이지 최신 공지",
    "url": "https://www.mafra.go.kr",
-   "ok": true,
-   "count": 8
+   "ok": false,
+   "count": 0,
+   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\nnavigating to \"https://www.mafra.go.kr/\", waiting until \"domcontentloaded\"\n"
   },
   {
    "source": "농촌진흥청 · 사업·공모 공고",
    "url": "https://www.rda.go.kr/board/board.do?mode=list&prgId=nei_ancmttEntry",
-   "ok": true,
-   "count": 7
+   "ok": false,
+   "count": 0,
+   "error": "URLError: <urlopen error timed out>"
   },
   {
    "source": "농촌진흥청 · 입찰 공고",
    "url": "https://www.rda.go.kr/board/board.do?mode=list&prgId=bid_bidancmEntry",
-   "ok": true,
-   "count": 7
+   "ok": false,
+   "count": 0,
+   "error": "URLError: <urlopen error timed out>"
   },
   {
    "source": "산림청 · 홈페이지 최신 공지",
    "url": "https://www.forest.go.kr",
-   "ok": true,
-   "count": 8,
-   "discovered_board": "https://www.forest.go.kr/kfsweb/cop/bbs/selectBoardList.do?bbsId=BBSMSTR_1032&mn=NKFS_04_01_02"
+   "ok": false,
+   "count": 0,
+   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\nnavigating to \"https://www.forest.go.kr/\", waiting until \"domcontentloaded\"\n"
   },
   {
    "source": "해양수산부 · 사업·공모 공고",
    "url": "https://www.mof.go.kr/doc/ko/selectDocList.do?menuSeq=375&bbsSeq=9",
-   "ok": true,
-   "count": 5
+   "ok": false,
+   "count": 0,
+   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\nnavigating to \"https://www.mof.go.kr/doc/ko/selectDocList.do?menuSeq=375&bbsSeq=9\", waiting until \"domcontentload"
   },
   {
    "source": "국립수산과학원 · 홈페이지 최신 공지",
@@ -154,14 +159,16 @@
   {
    "source": "지식재산처(구 특허청) · 홈페이지 최신 공지",
    "url": "https://www.moip.go.kr",
-   "ok": true,
-   "count": 20
+   "ok": false,
+   "count": 0,
+   "error": "URLError: <urlopen error timed out>"
   },
   {
    "source": "지식재산처(구 특허청) · 입찰 공고",
    "url": "https://www.moip.go.kr/ko/kpoBultnMgmt.do?menuCd=SCD0200610&parntMenuCd2=SCD0200049",
-   "ok": true,
-   "count": 10
+   "ok": false,
+   "count": 0,
+   "error": "URLError: <urlopen error timed out>"
   },
   {
    "source": "국가지식재산위원회 · 사업·공모 공고",
@@ -216,8 +223,9 @@
   {
    "source": "한국산업기술진흥원 · 사업·공모 공고",
    "url": "https://www.kiat.or.kr/front/board/boardContentsListPage.do?board_id=90",
-   "ok": true,
-   "count": 15
+   "ok": false,
+   "count": 0,
+   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\nnavigating to \"https://www.kiat.or.kr/front/board/boardContentsListPage.do?board_id=90\", waiting until \"domconten"
   },
   {
    "source": "한국산업기술기획평가원 · 사업·공모 공고",
@@ -226,7 +234,7 @@
    "count": 0,
    "error": "목록을 찾지 못함 (자바스크립트로 불러오는 게시판일 수 있음)",
    "diag": {
-    "bytes": 455,
+    "bytes": 453,
     "title": "",
     "tr": 3,
     "li": 0,
@@ -283,7 +291,7 @@
    "url": "https://www.ktvf.or.kr",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'www.ktvf.or.kr'. (_ssl.c:1"
+   "error": "URLError: <urlopen error timed out>"
   },
   {
    "source": "정보통신산업진흥원 · 사업·공모 공고",
@@ -327,8 +335,9 @@
    "source": "기술보증기금 · 홈페이지 최신 공지",
    "url": "https://www.kibo.or.kr",
    "ok": true,
-   "count": 0,
-   "note": "첫 화면에 공고성 최신글 없음"
+   "count": 6,
+   "rendered": true,
+   "discovered_board": "https://www.kibo.or.kr/main/board/boardType01.do"
   },
   {
    "source": "한국산학연협회 · 사업·공모 공고",
@@ -352,8 +361,9 @@
   {
    "source": "중소벤처기업부 · 사업·공모 공고",
    "url": "https://www.mss.go.kr/site/smba/ex/bbs/List.do?cbIdx=310",
-   "ok": true,
-   "count": 10
+   "ok": false,
+   "count": 0,
+   "error": "URLError: <urlopen error timed out>"
   },
   {
    "source": "창업진흥원 · 사업·공모 공고",
@@ -444,14 +454,16 @@
   {
    "source": "산업통상자원부 · 홈페이지 최신 공지",
    "url": "https://www.motie.go.kr",
-   "ok": true,
-   "count": 12
+   "ok": false,
+   "count": 0,
+   "error": "URLError: <urlopen error timed out>"
   },
   {
    "source": "국토교통부 · 사업·공모 공고",
    "url": "https://www.molit.go.kr/USR/BORD0201/m_69/BRD.jsp",
-   "ok": true,
-   "count": 10
+   "ok": false,
+   "count": 0,
+   "error": "URLError: <urlopen error timed out>"
   },
   {
    "source": "국토교통과학기술진흥원 · 홈페이지 최신 공지",
@@ -468,8 +480,9 @@
   {
    "source": "대한무역투자진흥공사 · 홈페이지 최신 공지",
    "url": "https://www.kotra.or.kr",
-   "ok": true,
-   "count": 4
+   "ok": false,
+   "count": 0,
+   "error": "URLError: <urlopen error timed out>"
   },
   {
    "source": "한국산업기술시험원 · 홈페이지 최신 공지",
@@ -540,15 +553,15 @@
   },
   {
    "name": "기술사업화·이전",
-   "count": 190,
+   "count": 191,
    "groups": 107,
    "sources": {
-    "기관 홈페이지": 177,
+    "기관 홈페이지": 178,
     "기업마당": 13
    },
    "types": {
     "모집·공모": 81,
-    "입찰·용역": 44,
+    "입찰·용역": 45,
     "기타공지": 27,
     "결과발표": 25,
     "설명회·행사": 8,
@@ -565,17 +578,17 @@
   },
   {
    "name": "창업·벤처",
-   "count": 499,
-   "groups": 193,
+   "count": 498,
+   "groups": 192,
    "sources": {
-    "기관 홈페이지": 441,
+    "기관 홈페이지": 440,
     "기업마당": 58
    },
    "types": {
     "모집·공모": 395,
     "기타공지": 58,
     "시행계획": 33,
-    "설명회·행사": 10,
+    "설명회·행사": 9,
     "입찰·용역": 2,
     "결과발표": 1
    },
@@ -598,9 +611,9 @@
    },
    "types": {
     "모집·공모": 57,
-    "기타공지": 44,
-    "입찰·용역": 23,
+    "기타공지": 53,
     "설명회·행사": 14,
+    "입찰·용역": 14,
     "결과발표": 11
    },
    "keywords": [
@@ -614,10 +627,10 @@
   },
   {
    "name": "농림·식품·해양",
-   "count": 504,
+   "count": 503,
    "groups": 320,
    "sources": {
-    "기관 홈페이지": 366,
+    "기관 홈페이지": 365,
     "기업마당": 138
    },
    "types": {
@@ -626,7 +639,7 @@
     "입찰·용역": 58,
     "결과발표": 36,
     "설명회·행사": 34,
-    "시행계획": 9
+    "시행계획": 8
    },
    "keywords": [
     "한국식품연구원",
@@ -661,14 +674,14 @@
   },
   {
    "name": "디지털·AI·데이터",
-   "count": 126,
-   "groups": 108,
+   "count": 124,
+   "groups": 106,
    "sources": {
-    "기관 홈페이지": 66,
+    "기관 홈페이지": 64,
     "기업마당": 60
    },
    "types": {
-    "모집·공모": 80,
+    "모집·공모": 78,
     "입찰·용역": 19,
     "기타공지": 15,
     "설명회·행사": 8,
@@ -686,15 +699,15 @@
   },
   {
    "name": "에너지·환경·탄소",
-   "count": 60,
+   "count": 61,
    "groups": 54,
    "sources": {
     "기업마당": 31,
-    "기관 홈페이지": 29
+    "기관 홈페이지": 30
    },
    "types": {
     "모집·공모": 39,
-    "기타공지": 15,
+    "기타공지": 16,
     "결과발표": 3,
     "설명회·행사": 2,
     "입찰·용역": 1
@@ -734,14 +747,14 @@
   },
   {
    "name": "수출·해외진출",
-   "count": 179,
-   "groups": 149,
+   "count": 178,
+   "groups": 148,
    "sources": {
-    "기업마당": 132,
+    "기업마당": 131,
     "기관 홈페이지": 47
    },
    "types": {
-    "모집·공모": 128,
+    "모집·공모": 127,
     "기타공지": 20,
     "설명회·행사": 19,
     "결과발표": 8,
@@ -753,7 +766,7 @@
     "글로벌",
     "수출컨소시엄",
     "중소기업",
-    "수출기업"
+    "일본"
    ]
   },
   {
