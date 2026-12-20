@@ -24,12 +24,16 @@ import argparse
 import glob
 import hashlib
 import html as htmllib
+import http.client
 import json
 import os
+import random
 import re
+import socket
 import ssl
 import sys
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -64,6 +68,141 @@ def log(*a):
 
 
 # ---------------- HTTP ----------------
+# GitHub 해외 러너에서 국내 공공기관 사이트·API 로의 연결이 간헐적으로 응답 없음(timeout)·
+# 연결 끊김(RemoteDisconnected)·HTTP 5xx 로 실패한다. 한 번의 장애가 수 분 이어지기도 해서
+# 개별 요청을 지수 백오프 + 지터로 다시 시도하고, 원인을 밝혀 로그·notices_meta.json에 남긴다.
+REQUEST_TIMEOUT_SEC = 25
+RENDER_TIMEOUT_MS = 30000
+# 재시도 횟수별 기본 대기 시간(초). 실제 대기 = base × 0.8~1.2 지터
+RETRY_BASE_SLEEPS = [2, 6, 15]
+# 일시적 오류로 보고 재시도할 HTTP 상태 코드 (400~499 중 408·425·429만)
+RETRY_HTTP_CODES = {408, 425, 429, 500, 502, 503, 504}
+MAX_RETRY_AFTER_SEC = 60
+# 워크플로 작업 제한(40분)에 걸려 강제 취소되면 그때까지 모은 데이터까지 잃는다.
+# 수집 단계 전체에 시간 예산(초)을 두고, 남은 시간이 적으면 재시도를 건너뛰고 다음 대상으로 넘어간다.
+RUN_BUDGET_SEC = 34 * 60
+_START_AT = None
+_DEADLINE = None
+RETRY_STATS = {"retries": 0, "recovered": 0, "failed": 0}
+
+
+def _start_budget(seconds=None):
+    global _START_AT, _DEADLINE
+    _START_AT = time.monotonic()
+    _DEADLINE = _START_AT + (RUN_BUDGET_SEC if seconds is None else float(seconds))
+
+
+def _budget_left():
+    return float("inf") if _DEADLINE is None else _DEADLINE - time.monotonic()
+
+
+def _retries_allowed():
+    """실행 뒷부분에는 재시도를 접어 남은 기관을 최소 한 번씩은 시도할 수 있게 한다."""
+    return _START_AT is None or (time.monotonic() - _START_AT) < RUN_BUDGET_SEC * 0.65
+
+
+class PermanentHTTPError(RuntimeError):
+    """재시도해도 소용없는 오류 (SSL 인증서 검증 실패·DNS 없음·HTTP 4xx 등)."""
+
+    def __init__(self, message, dns=False):
+        super().__init__(message)
+        self.dns = dns
+
+
+class TransientHTTPError(RuntimeError):
+    """재시도할 가치가 있는 일시 오류 (타임아웃·연결 끊김·SSL 핸드셰이크 실패·HTTP 429/5xx)."""
+
+    def __init__(self, message, retry_after=None):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+class _DnsNotFoundError(RuntimeError):
+    """DNS 조회 실패 — 'www.' 를 붙인 주소로 한 번 더 시도해 볼 수 있게 따로 구분한다."""
+
+
+_SECRET_PARAM_RE = re.compile(r"(?i)\b(crtfcKey|serviceKey|service_key|api_?key)=([^&\s'\"]+)")
+
+
+def redact_secrets(text) -> str:
+    """로그·오류 문구에 서비스키가 섞이지 않도록 가린다."""
+    s = _SECRET_PARAM_RE.sub(r"\1=***", str(text))
+    for name in ("BIZINFO_API_KEY", "KSTARTUP_SERVICE_KEY", "G2B_SERVICE_KEY"):
+        v = os.environ.get(name, "").strip()
+        if v and len(v) >= 4:
+            s = s.replace(v, "***").replace(urllib.parse.quote_plus(v), "***").replace(urllib.parse.quote(v, safe=""), "***")
+    return s
+
+
+def _short(e, limit=100) -> str:
+    return redact_secrets(re.sub(r"\s+", " ", str(e))).strip()[:limit]
+
+
+def _ssl_cert_reason(e) -> str:
+    detail = str(getattr(e, "verify_message", "") or e)
+    low = detail.lower()
+    if "hostname mismatch" in low or "ip address mismatch" in low:
+        return "인증서 호스트명 불일치"
+    if "self-signed" in low or "self signed" in low:
+        return "자기서명 인증서"
+    if "unable to get local issuer" in low:
+        return "루트 인증서 확인 불가(중간 인증서 누락)"
+    if "expired" in low:
+        return "인증서 만료"
+    return _short(detail, 80)
+
+
+def classify_http_error(e, timeout=None):
+    """예외 → (재시도 여부, 사람이 읽는 원인 문구, Retry-After 초)."""
+    if isinstance(e, urllib.error.HTTPError):
+        retry_after = None
+        try:
+            ra = e.headers.get("Retry-After") if e.headers else None
+            if ra:
+                retry_after = int(str(ra).strip())
+        except (TypeError, ValueError, AttributeError):
+            retry_after = None
+        extra = f" (Retry-After {retry_after}초)" if retry_after else ""
+        msg = re.sub(r"\s+", " ", f"HTTP {e.code} {e.reason or ''}{extra}").strip()
+        if e.code in RETRY_HTTP_CODES:
+            return True, msg, retry_after
+        if 400 <= e.code < 500:
+            return False, f"{msg} — 서버가 요청을 거부함(재시도 대상 아님)", None
+        return False, f"{msg} — 재시도 대상 아님", None
+    reason = getattr(e, "reason", None)
+    cand = reason if isinstance(reason, BaseException) else e
+    if isinstance(cand, ssl.SSLCertVerificationError):
+        return False, f"SSL 인증서 검증 실패 — {_ssl_cert_reason(cand)} (재시도 대상 아님)", None
+    if isinstance(cand, ssl.SSLError):
+        return True, f"SSL 오류 — {_short(cand)}", None
+    if isinstance(cand, socket.gaierror):
+        return False, f"DNS 조회 실패 — {_short(cand)}", None
+    if isinstance(cand, (TimeoutError, socket.timeout)):
+        if getattr(cand, "errno", None) is not None:
+            return True, f"연결 시간 초과 (Errno {cand.errno}: {cand.strerror or _short(cand)})", None
+        return True, (f"응답 시간 초과 ({timeout}초 무응답)" if timeout else "응답 시간 초과"), None
+    if isinstance(cand, http.client.RemoteDisconnected):
+        return True, "연결 끊김 — 서버가 응답 없이 연결을 닫음(RemoteDisconnected)", None
+    if isinstance(cand, ConnectionRefusedError):
+        return True, "연결 거부 — Connection refused", None
+    if isinstance(cand, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
+        return True, f"연결 끊김 — {type(cand).__name__}", None
+    if isinstance(cand, http.client.HTTPException):
+        return True, f"HTTP 응답 오류 — {type(cand).__name__}: {_short(cand)}", None
+    if isinstance(cand, OSError):
+        return True, f"네트워크 오류 — {type(cand).__name__}: {_short(cand)}", None
+    return False, f"{type(cand).__name__}: {_short(cand)}", None
+
+
+def _retry_delay(attempt, retry_after=None):
+    """지수 백오프 + 지터(0.8~1.2배). 서버가 Retry-After 를 주면 그 이상 기다린다."""
+    base = RETRY_BASE_SLEEPS[min(attempt, len(RETRY_BASE_SLEEPS) - 1)]
+    delay = base * random.uniform(0.8, 1.2)
+    if retry_after:
+        delay = max(delay, min(float(retry_after), MAX_RETRY_AFTER_SEC))
+    return round(delay, 1)
+
+
 def _ssl_ctx(legacy=False):
     ctx = ssl.create_default_context()
     if legacy:
@@ -86,41 +225,135 @@ def _opener(legacy):
     )
 
 
-def http_get(url, timeout=25, retries=2):
+def _open_once(url, timeout):
+    """한 번의 GET 요청. SSL 핸드셰이크 실패면 보안수준을 낮춘 컨텍스트로 한 번 더 시도한다.
+
+    실패하면 TransientHTTPError(재시도 대상) 또는 PermanentHTTPError(영구 오류)를 올린다."""
+    last = None
+    for legacy in (False, True):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9",
+                                                   "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8"})
+            with _opener(legacy).open(req, timeout=timeout) as r:
+                raw = r.read()
+                ctype = r.headers.get("Content-Type", "")
+                return decode_body(raw, ctype), r.geturl()
+        except urllib.error.HTTPError as e:
+            transient, msg, retry_after = classify_http_error(e, timeout)
+            try:
+                e.close()
+            except Exception:  # noqa: BLE001
+                pass
+            if transient:
+                raise TransientHTTPError(msg, retry_after) from None
+            raise PermanentHTTPError(msg) from None
+        except (ssl.SSLError, urllib.error.URLError, http.client.HTTPException, OSError) as e:
+            transient, msg, retry_after = classify_http_error(e, timeout)
+            if not transient:
+                raise PermanentHTTPError(msg, dns=msg.startswith("DNS 조회 실패")) from None
+            last = TransientHTTPError(msg, retry_after)
+            # SSL 핸드셰이크 실패는 구형 TLS 설정을 쓰는 사이트일 수 있어 보안수준을 낮춰 한 번 더 시도
+            is_ssl = isinstance(e, ssl.SSLError) or isinstance(getattr(e, "reason", None), ssl.SSLError)
+            if is_ssl and not legacy:
+                continue
+            raise last from None
+    raise last
+
+
+def http_get(url, timeout=REQUEST_TIMEOUT_SEC, retries=None):
+    """GET 요청.
+    - 일시적 오류(타임아웃·연결 끊김·SSL 핸드셰이크 실패·HTTP 408/425/429/5xx)는 지수 백오프+지터로 재시도
+    - 영구 오류(SSL 인증서 검증 실패·DNS 없음·HTTP 4xx)는 재시도하지 않고 원인을 밝혀 바로 실패
+    - 'www.' 없는 도메인이 DNS에서 안 잡히면 'www.' 를 붙인 주소로 한 번 더 시도
+    """
     try:
         return _http_get(url, timeout, retries)
-    except RuntimeError as e:
-        # 'www.' 없는 도메인이 DNS에서 안 잡히는 경우 www. 를 붙여 한 번 더 시도
+    except _DnsNotFoundError:
         host = urllib.parse.urlsplit(url).hostname or ""
-        if "Name or service not known" in str(e) and host and not host.startswith("www."):
-            return _http_get(url.replace(host, "www." + host, 1), timeout, 0)
+        if host and not host.startswith("www."):
+            log(f"  [DNS] {host} 주소를 찾지 못해 'www.{host}' 로 한 번 더 시도")
+            return _http_get(url.replace(host, "www." + host, 1), timeout, retries)
         raise
 
 
-def _http_get(url, timeout=25, retries=2):
-    last = None
-    for attempt in range(retries + 1):
-        for legacy in (False, True):
+def _http_get(url, timeout=REQUEST_TIMEOUT_SEC, retries=None):
+    host = urllib.parse.urlsplit(url).hostname or "(호스트 없음)"
+    if retries is None:
+        max_retries = len(RETRY_BASE_SLEEPS) if _retries_allowed() else 0
+    else:
+        max_retries = max(0, int(retries))
+    last_msg = "알 수 없는 오류"
+    tries = 0
+    for attempt in range(max_retries + 1):
+        remaining = _budget_left()
+        if remaining <= 3:
+            if not tries:
+                raise RuntimeError(f"전체 실행 시간 예산({RUN_BUDGET_SEC // 60}분) 소진으로 시도 중단")
+            raise RuntimeError(f"{last_msg} — 전체 실행 시간 예산({RUN_BUDGET_SEC // 60}분) 소진으로 중단")
+        eff_timeout = max(3.0, min(float(timeout), remaining - 2))
+        tries += 1
+        try:
+            res = _open_once(url, eff_timeout)
+            if attempt:
+                RETRY_STATS["recovered"] += 1
+                log(f"  [복구] {host}: {attempt}회 재시도 끝에 응답 수신")
+            return res
+        except PermanentHTTPError as e:
+            RETRY_STATS["failed"] += 1
+            if e.dns:
+                raise _DnsNotFoundError(str(e)) from None
+            raise RuntimeError(str(e)) from None
+        except TransientHTTPError as e:
+            last_msg = str(e)
+            if attempt >= max_retries:
+                break
+            wait = _retry_delay(attempt, e.retry_after)
+            if _budget_left() - wait <= 3:
+                break
+            RETRY_STATS["retries"] += 1
+            log(f"  [재시도 {attempt + 1}/{max_retries}] {host}: {last_msg} → {wait}초 후 다시 시도")
+            time.sleep(wait)
+    RETRY_STATS["failed"] += 1
+    suffix = f" (재시도 {tries - 1}회 포함 총 {tries}회 시도 후 실패)" if tries > 1 else ""
+    raise RuntimeError(f"{last_msg}{suffix}")
+
+
+def http_get_json(url, timeout=REQUEST_TIMEOUT_SEC, retries=None):
+    """JSON API 요청. HTTP 단계 재시도에 더해, 응답이 JSON이 아니면(게이트웨이 오류 페이지 등) 다시 시도한다."""
+    host = urllib.parse.urlsplit(url).hostname or "(호스트 없음)"
+    if retries is None:
+        max_retries = len(RETRY_BASE_SLEEPS) if _retries_allowed() else 0
+    else:
+        max_retries = max(0, int(retries))
+    last_msg = "알 수 없는 오류"
+    tries = 0
+    for attempt in range(max_retries + 1):
+        tries += 1
+        try:
+            body, _ = http_get(url, timeout, retries=0)
+        except RuntimeError as e:
+            last_msg = str(e)
+        else:
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9",
-                                                       "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8"})
-                with _opener(legacy).open(req, timeout=timeout) as r:
-                    raw = r.read()
-                    ctype = r.headers.get("Content-Type", "")
-                    return decode_body(raw, ctype), r.geturl()
-            except ssl.SSLError as e:
-                last = e
-                continue
-            except urllib.error.URLError as e:
-                last = e
-                if isinstance(getattr(e, "reason", None), ssl.SSLError):
-                    continue
-                break
-            except Exception as e:  # noqa: BLE001
-                last = e
-                break
-        time.sleep(2 * (attempt + 1))
-    raise RuntimeError(f"{type(last).__name__}: {str(last)[:160]}")
+                data = json.loads(body)
+            except ValueError:
+                last_msg = "JSON이 아닌 응답 (게이트웨이 오류 페이지일 수 있음)"
+            else:
+                if attempt:
+                    RETRY_STATS["recovered"] += 1
+                    log(f"  [복구] {host}: {attempt}회 재시도 끝에 JSON 응답 수신")
+                return data
+        if attempt >= max_retries:
+            break
+        if "재시도 대상 아님" in last_msg or last_msg.startswith("DNS 조회 실패"):
+            break
+        wait = _retry_delay(attempt)
+        if _budget_left() - wait <= 3:
+            break
+        RETRY_STATS["retries"] += 1
+        log(f"  [재시도 {attempt + 1}/{max_retries}] {host}: {last_msg} → {wait}초 후 다시 시도")
+        time.sleep(wait)
+    raise RuntimeError(f"{last_msg} (총 {tries}회 시도 후 실패)")
 
 
 def decode_body(raw: bytes, ctype: str = "") -> str:
@@ -200,8 +433,7 @@ BIZINFO_API = "https://www.bizinfo.go.kr/uss/rss/bizinfoApi.do"
 
 def collect_bizinfo_api(key):
     q = urllib.parse.urlencode({"crtfcKey": key, "dataType": "json", "searchCnt": "1000"})
-    body, _ = http_get(f"{BIZINFO_API}?{q}", timeout=60)
-    data = json.loads(body)
+    data = http_get_json(f"{BIZINFO_API}?{q}", timeout=60)
     arr = data.get("jsonArray") or data.get("items") or []
     out = []
     for r in arr:
@@ -248,7 +480,14 @@ def collect_bizinfo_html():
     for cpage in range(1, BIZINFO_MAX_PAGES + 1):
         q = urllib.parse.urlencode({"rows": "15", "cpage": str(cpage), "schEndAt": "N",
                                     "condition": "searchPblancNm", "condition1": "AND"})
-        html, _ = http_get(f"{BIZINFO_LIST}?{q}")
+        try:
+            html, _ = http_get(f"{BIZINFO_LIST}?{q}")
+        except Exception as e:  # noqa: BLE001
+            if out:
+                # 중간 페이지가 계속 실패해도 앞서 모은 공고는 버리지 않는다
+                log(f"[기업마당] {cpage}페이지 실패 — 앞서 모은 {len(out)}건으로 진행: {e}")
+                break
+            raise
         rows = _bizinfo_parse(html)
         if not rows:
             break
@@ -269,8 +508,14 @@ def collect_kstartup(key):
     for page in range(1, 11):
         q = urllib.parse.urlencode({"page": page, "perPage": 100, "returnType": "json",
                                     "cond[rcrt_prgs_yn::EQ]": "Y"})
-        body, _ = http_get(f"{KSTARTUP_API}?serviceKey={key_part}&{q}", timeout=40)
-        data = json.loads(body)
+        try:
+            data = http_get_json(f"{KSTARTUP_API}?serviceKey={key_part}&{q}", timeout=40)
+        except Exception as e:  # noqa: BLE001
+            if out:
+                # 중간 페이지가 계속 실패해도 앞서 모은 공고는 버리지 않는다
+                log(f"[K-Startup] {page}페이지 실패 — 앞서 모은 {len(out)}건으로 진행: {e}")
+                break
+            raise
         arr = data.get("data") or []
         for r in arr:
             sn = str(r.get("pbanc_sn", ""))
@@ -528,12 +773,76 @@ class Renderer:
             pass
         page.wait_for_timeout(1200)
 
+    @staticmethod
+    def _render_error(e, timeout_ms):
+        """Playwright 예외 → 사람이 읽는 원인 문구."""
+        if e is None:
+            return "렌더링 실패"
+        text = str(e)
+        m = re.search(r"net::(ERR_[A-Z_0-9]+)", text)
+        if m:
+            code = m.group(1)
+            if code in ("ERR_EMPTY_RESPONSE", "ERR_CONNECTION_RESET", "ERR_CONNECTION_CLOSED",
+                        "ERR_CONNECTION_REFUSED", "ERR_CONNECTION_FAILED", "ERR_TIMED_OUT",
+                        "ERR_CONNECTION_TIMED_OUT"):
+                return f"렌더링 연결 실패 — {code}"
+            return f"렌더링 오류 — {code}"
+        if "Timeout" in text and "exceeded" in text:
+            return f"렌더링 응답 시간 초과 ({int(timeout_ms // 1000)}초 무응답)"
+        clean = re.sub(r"\s+", " ", text)[:120]
+        return f"{type(e).__name__}: {clean}"
+
+    @staticmethod
+    def _render_error_is_permanent(e):
+        """인증서·DNS 오류처럼 다시 열어도 안 바뀌는 오류인지."""
+        code = (re.search(r"net::(ERR_[A-Z_0-9]+)", str(e)) or [None, ""])[1]
+        return code.startswith(("ERR_NAME_NOT_RESOLVED", "ERR_CERT_", "ERR_SSL_CERTIFICATE", "ERR_INVALID_URL",
+                                "ERR_SSL_VERSION_OR_CIPHER_MISMATCH", "ERR_UNSAFE_PORT"))
+
+    def _goto(self, page, url, timeout=None):
+        """page.goto 를 일시적 오류(타임아웃·빈 응답·연결 끊김)에 한해 지수 백오프로 재시도한다."""
+        timeout = timeout or RENDER_TIMEOUT_MS
+        host = urllib.parse.urlsplit(url).hostname or "(호스트 없음)"
+        max_retries = len(RETRY_BASE_SLEEPS) if _retries_allowed() else 0
+        last_msg = "렌더링 실패"
+        tries = 0
+        for attempt in range(max_retries + 1):
+            remaining = _budget_left()
+            if remaining <= 3:
+                if not tries:
+                    raise RuntimeError("전체 실행 시간 예산 소진으로 렌더링 중단")
+                break
+            eff = int(max(5000.0, min(float(timeout), (remaining - 2) * 1000)))
+            tries += 1
+            try:
+                page.goto(url, wait_until="domcontentloaded", timeout=eff)
+                if attempt:
+                    RETRY_STATS["recovered"] += 1
+                    log(f"  [복구] {host}: 렌더링 {attempt}회 재시도 끝에 페이지 열림")
+                return
+            except Exception as e:  # noqa: BLE001
+                last_msg = self._render_error(e, eff)
+                if self._render_error_is_permanent(e):
+                    last_msg += " (재시도 대상 아님)"
+                    break
+                if attempt >= max_retries:
+                    break
+                wait = _retry_delay(attempt)
+                if _budget_left() - wait <= 5:
+                    break
+                RETRY_STATS["retries"] += 1
+                log(f"  [재시도 {attempt + 1}/{max_retries}] {host}: {last_msg} → {wait}초 후 다시 시도")
+                time.sleep(wait)
+        RETRY_STATS["failed"] += 1
+        suffix = f" (총 {tries}회 시도 후 실패)" if tries > 1 else ""
+        raise RuntimeError(f"{last_msg}{suffix}")
+
     def get(self, url):
         if not self._start():
             raise RuntimeError("렌더링 사용 불가")
         ctx, page = self._page()
         try:
-            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            self._goto(page, url)
             self._settle(page)
             return page.content(), page.url
         finally:
@@ -585,7 +894,7 @@ class Renderer:
             raise RuntimeError("렌더링 사용 불가")
         ctx, page = self._page()
         try:
-            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            self._goto(page, url)
             self._settle(page)
             return self._rows(page), page.url
         finally:
@@ -595,16 +904,16 @@ class Renderer:
         """메뉴 링크로 이동: 일반 주소는 goto, 'javascript:함수()'는 홈에서 그 코드를 실행, 그 외는 클릭."""
         href = ln["href"].strip()
         if href.lower().startswith("javascript:") and len(href) > 12:
-            page.goto(home_url, wait_until="domcontentloaded", timeout=30000)
+            self._goto(page, home_url)
             self._settle(page)
             try:
                 page.evaluate("code => { (0, eval)(code); }", urllib.parse.unquote(href[11:]))
             except Exception:  # noqa: BLE001  (이동하면서 실행 컨텍스트가 사라지는 경우)
                 pass
         elif ln["abs"] and not href.startswith("#") and ln["abs"].split("#")[0] != home_url.split("#")[0]:
-            page.goto(ln["abs"], wait_until="domcontentloaded", timeout=30000)
+            self._goto(page, ln["abs"])
         else:
-            page.goto(home_url, wait_until="domcontentloaded", timeout=30000)
+            self._goto(page, home_url)
             self._settle(page)
             page.locator("a").nth(ln["i"]).click(timeout=8000, force=True)
         self._settle(page)
@@ -615,7 +924,7 @@ class Renderer:
             return None
         ctx, page = self._page()
         try:
-            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            self._goto(page, url)
             self._settle(page)
             home_url = page.url
             links = page.evaluate(self.LINKS_JS)
@@ -628,7 +937,7 @@ class Renderer:
                 enter.sort(key=lambda ln: 0 if re.search(r"메인|홈|바로가기|입장|들어가기|ENTER|enter|main|Main", ln["text"] + ln["abs"]) else 1)
                 for ln in enter[:2]:
                     try:
-                        page.goto(ln["abs"], wait_until="domcontentloaded", timeout=30000)
+                        self._goto(page, ln["abs"])
                         self._settle(page)
                         more = page.evaluate(self.LINKS_JS)
                     except Exception:  # noqa: BLE001
@@ -736,7 +1045,7 @@ def collect_boards(institutions, status):
                                     rendered = True
                                     log(f"  [게시판 자동탐색·렌더링] {name}: {discovered} → {len(rows)}건")
                         except Exception as e:  # noqa: BLE001
-                            log(f"  [렌더링] {name}: 실패 - {str(e)[:100]}")
+                            log(f"  [렌더링] {name}: 실패 - {redact_secrets(e)[:160]}")
                     st = {"source": name, "url": url, "ok": True, "count": len(rows)}
                     if rendered:
                         st["rendered"] = True
@@ -792,8 +1101,9 @@ def collect_boards(institutions, status):
                 status.append({"source": name, "url": url, "ok": True, "count": len(rows)})
                 log(f"  [게시판] {name}: {len(rows)}건")
             except Exception as e:  # noqa: BLE001
-                status.append({"source": name, "url": url, "ok": False, "count": 0, "error": str(e)[:160]})
-                log(f"  [게시판] {name}: 실패 - {e}")
+                msg = redact_secrets(e)
+                status.append({"source": name, "url": url, "ok": False, "count": 0, "error": msg[:200]})
+                log(f"  [게시판] {name}: 실패 - {msg[:200]}")
             time.sleep(0.5)
     # 보도자료·채용 등 공고가 아닌 글 제외
     return [o for o in out if not NOT_NOTICE.search(o["title"])]
@@ -902,6 +1212,7 @@ def prune(items):
 
 
 def main():
+    _start_budget()
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", action="store_true", help="저장소 내 기업마당 엑셀·pub_items.json으로 시드")
     ap.add_argument("--offline", action="store_true", help="네트워크 수집 없이 재클러스터링만")
@@ -950,8 +1261,9 @@ def main():
             status.append({"source": "기업마당" + (" (API)" if bkey else " (목록 페이지)"), "ok": True, "count": len(rows)})
             log(f"[기업마당] {len(rows)}건")
         except Exception as e:  # noqa: BLE001
-            status.append({"source": "기업마당", "ok": False, "count": 0, "error": str(e)[:160]})
-            log(f"[기업마당] 실패 - {e}")
+            msg = redact_secrets(e)
+            status.append({"source": "기업마당", "ok": False, "count": 0, "error": msg[:200]})
+            log(f"[기업마당] 실패 - {msg[:200]}")
         # 2) K-Startup
         kkey = (os.environ.get("KSTARTUP_SERVICE_KEY") or os.environ.get("G2B_SERVICE_KEY") or "").strip()
         if kkey:
@@ -961,9 +1273,11 @@ def main():
                 status.append({"source": "K-Startup (data.go.kr API)", "ok": True, "count": len(rows)})
                 log(f"[K-Startup] {len(rows)}건")
             except Exception as e:  # noqa: BLE001
+                msg = redact_secrets(e)
+                hint = " (인증키 문제라면 data.go.kr에서 'K-Startup 사업공고' 활용신청 확인)" if "HTTP 4" in msg else ""
                 status.append({"source": "K-Startup (data.go.kr API)", "ok": False, "count": 0,
-                               "error": str(e)[:160] + " (data.go.kr에서 'K-Startup 사업공고' 활용신청 필요)"})
-                log(f"[K-Startup] 실패 - {e}")
+                               "error": msg[:200] + hint})
+                log(f"[K-Startup] 실패 - {msg[:200]}")
         else:
             status.append({"source": "K-Startup (data.go.kr API)", "ok": False, "count": 0, "error": "서비스키 없음"})
         # 3) 공공기관 게시판
@@ -995,11 +1309,25 @@ def main():
         "groups": len({i["group"] for i in items}),
         "sources": status,
         "clusters": nc.build_cluster_summary(items),
+        "network": dict(RETRY_STATS),
     }
     with open(META_PATH, "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
     log(f"완료: {len(items)}건, 유사묶음 {meta['groups']}개, 클러스터 {len(meta['clusters'])}개")
+    log(f"[네트워크] 재시도 {RETRY_STATS['retries']}회 시도, 재시도 끝 복구 {RETRY_STATS['recovered']}건, 최종 실패 {RETRY_STATS['failed']}건")
+
+    if not args.offline and not args.seed and not new:
+        log("[실패] 이번 실행에서 수집한 공고가 하나도 없습니다 — 네트워크·수집원 상태를 확인하세요. 기존 데이터는 그대로 보존했습니다.")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:
+        log("예상치 못한 오류로 중단되었습니다:")
+        traceback.print_exc()
+        sys.stderr.flush()
+        sys.exit(1)
