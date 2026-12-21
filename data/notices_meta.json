@@ -1,55 +1,55 @@
 {
- "collected_at": "2026-12-21T05:02:15+09:00",
+ "collected_at": "2026-12-21T09:32:35+09:00",
  "mode": "live",
- "total": 2914,
- "groups": 1871,
+ "total": 2931,
+ "groups": 1875,
  "sources": [
   {
    "source": "기업마당",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error timed out>"
+   "error": "응답 시간 초과 (25.0초 무응답) (재시도 3회 포함 총 4회 시도 후 실패)"
   },
   {
    "source": "K-Startup (data.go.kr API)",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error timed out> (data.go.kr에서 'K-Startup 사업공고' 활용신청 필요)"
+   "error": "응답 시간 초과 (40.0초 무응답) (총 4회 시도 후 실패)"
   },
   {
    "source": "농림축산식품부 · 홈페이지 최신 공지",
    "url": "https://www.mafra.go.kr",
    "ok": false,
    "count": 0,
-   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\nnavigating to \"https://www.mafra.go.kr/\", waiting until \"domcontentloaded\"\n"
+   "error": "렌더링 연결 실패 — ERR_CONNECTION_TIMED_OUT (총 4회 시도 후 실패)"
   },
   {
    "source": "농촌진흥청 · 사업·공모 공고",
    "url": "https://www.rda.go.kr/board/board.do?mode=list&prgId=nei_ancmttEntry",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error timed out>"
+   "error": "응답 시간 초과 (25.0초 무응답) (재시도 3회 포함 총 4회 시도 후 실패)"
   },
   {
    "source": "농촌진흥청 · 입찰 공고",
    "url": "https://www.rda.go.kr/board/board.do?mode=list&prgId=bid_bidancmEntry",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error timed out>"
+   "error": "응답 시간 초과 (25.0초 무응답) (재시도 3회 포함 총 4회 시도 후 실패)"
   },
   {
    "source": "산림청 · 홈페이지 최신 공지",
    "url": "https://www.forest.go.kr",
    "ok": false,
    "count": 0,
-   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\nnavigating to \"https://www.forest.go.kr/\", waiting until \"domcontentloaded\"\n"
+   "error": "렌더링 연결 실패 — ERR_CONNECTION_TIMED_OUT (총 4회 시도 후 실패)"
   },
   {
    "source": "해양수산부 · 사업·공모 공고",
    "url": "https://www.mof.go.kr/doc/ko/selectDocList.do?menuSeq=375&bbsSeq=9",
    "ok": false,
    "count": 0,
-   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\nnavigating to \"https://www.mof.go.kr/doc/ko/selectDocList.do?menuSeq=375&bbsSeq=9\", waiting until \"domcontentload"
+   "error": "렌더링 연결 실패 — ERR_CONNECTION_TIMED_OUT (총 4회 시도 후 실패)"
   },
   {
    "source": "국립수산과학원 · 홈페이지 최신 공지",
@@ -67,8 +67,9 @@
   {
    "source": "한국농수산식품유통공사 · 홈페이지 최신 공지",
    "url": "https://www.at.or.kr",
-   "ok": true,
-   "count": 7
+   "ok": false,
+   "count": 0,
+   "error": "응답 시간 초과 (25.0초 무응답) (재시도 3회 포함 총 4회 시도 후 실패)"
   },
   {
    "source": "한국농업기술진흥원 · 사업·공모 공고",
@@ -122,8 +123,9 @@
   {
    "source": "농협중앙회 · 사업·공모 공고",
    "url": "https://www.nonghyup.com/ecenter/bid/bidList.do",
-   "ok": true,
-   "count": 10
+   "ok": false,
+   "count": 0,
+   "error": "렌더링 연결 실패 — ERR_CONNECTION_REFUSED (총 4회 시도 후 실패)"
   },
   {
    "source": "한국농촌경제연구원 · 사업·공모 공고",
@@ -161,14 +163,14 @@
    "url": "https://www.moip.go.kr",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error timed out>"
+   "error": "응답 시간 초과 (25.0초 무응답) (재시도 3회 포함 총 4회 시도 후 실패)"
   },
   {
    "source": "지식재산처(구 특허청) · 입찰 공고",
    "url": "https://www.moip.go.kr/ko/kpoBultnMgmt.do?menuCd=SCD0200610&parntMenuCd2=SCD0200049",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error timed out>"
+   "error": "응답 시간 초과 (25.0초 무응답)"
   },
   {
    "source": "국가지식재산위원회 · 사업·공모 공고",
@@ -205,14 +207,14 @@
    "url": "https://www.kiip.re.kr",
    "ok": false,
    "count": 0,
-   "error": "RemoteDisconnected: Remote end closed connection without response"
+   "error": "연결 끊김 — 서버가 응답 없이 연결을 닫음(RemoteDisconnected)"
   },
   {
    "source": "한국지식재산연구원 · 입찰 공고",
    "url": "https://www.kiip.re.kr/board/notice/list.do?bd_gb=board&bd_cd=1&bd_item=0&po_item_gb=1&po_notice_gb=bid",
    "ok": false,
    "count": 0,
-   "error": "RemoteDisconnected: Remote end closed connection without response"
+   "error": "연결 끊김 — 서버가 응답 없이 연결을 닫음(RemoteDisconnected)"
   },
   {
    "source": "한국특허정보원 · 사업·공모 공고",
@@ -225,7 +227,7 @@
    "url": "https://www.kiat.or.kr/front/board/boardContentsListPage.do?board_id=90",
    "ok": false,
    "count": 0,
-   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\nnavigating to \"https://www.kiat.or.kr/front/board/boardContentsListPage.do?board_id=90\", waiting until \"domconten"
+   "error": "렌더링 응답 시간 초과 (30초 무응답)"
   },
   {
    "source": "한국산업기술기획평가원 · 사업·공모 공고",
@@ -234,7 +236,7 @@
    "count": 0,
    "error": "목록을 찾지 못함 (자바스크립트로 불러오는 게시판일 수 있음)",
    "diag": {
-    "bytes": 453,
+    "bytes": 452,
     "title": "",
     "tr": 3,
     "li": 0,
@@ -259,18 +261,39 @@
   {
    "source": "과학기술사업화진흥원 · 홈페이지 최신 공지",
    "url": "https://www.compa.re.kr",
-   "ok": true,
-   "count": 19
+   "ok": false,
+   "count": 0,
+   "error": "응답 시간 초과 (25.0초 무응답)"
   },
   {
    "source": "연구개발특구진흥재단 · 홈페이지 최신 공지",
    "url": "https://www.innopolis.or.kr",
-   "ok": true,
-   "count": 5
+   "ok": false,
+   "count": 0,
+   "error": "렌더링 응답 시간 초과 (30초 무응답)"
   },
   {
    "source": "한국연구재단 · 사업·공모 공고",
    "url": "https://www.nrf.re.kr/biz/notice/list?menu_no=362",
+   "ok": false,
+   "count": 0,
+   "error": "목록을 찾지 못함 (자바스크립트로 불러오는 게시판일 수 있음)",
+   "diag": {
+    "bytes": 1838008,
+    "title": "사업공고 - 신규사업공모",
+    "tr": 0,
+    "li": 1259,
+    "dates": 10,
+    "long_links": 44,
+    "ajax_candidates": [
+     "/resources/libs/select2/css/select2.min.css"
+    ],
+    "followups": []
+   }
+  },
+  {
+   "source": "한국연구재단 · 홈페이지 최신 공지",
+   "url": "https://www.nrf.re.kr",
    "ok": true,
    "count": 4
   },
@@ -291,7 +314,7 @@
    "url": "https://www.ktvf.or.kr",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'www.ktvf.or.kr'. (_ssl.c:1"
+   "error": "SSL 인증서 검증 실패 — 인증서 호스트명 불일치 (재시도 대상 아님)"
   },
   {
    "source": "정보통신산업진흥원 · 사업·공모 공고",
@@ -304,7 +327,7 @@
    "url": "https://www.iitp.kr",
    "ok": false,
    "count": 0,
-   "error": "Page.goto: net::ERR_EMPTY_RESPONSE at https://www.iitp.kr/\nCall log:\nnavigating to \"https://www.iitp.kr/\", waiting until \"domcontentloaded\"\n"
+   "error": "렌더링 연결 실패 — ERR_EMPTY_RESPONSE"
   },
   {
    "source": "한국보건산업진흥원 · 사업·공모 공고",
@@ -342,15 +365,16 @@
   {
    "source": "한국산학연협회 · 사업·공모 공고",
    "url": "https://www.auri.or.kr/sub/bbs/goBbsList?layoutSeqNo=2&bbsId=1",
-   "ok": true,
-   "count": 5
+   "ok": false,
+   "count": 0,
+   "error": "렌더링 응답 시간 초과 (30초 무응답)"
   },
   {
    "source": "한국대학기술이전협회 · 홈페이지 최신 공지",
    "url": "https://www.kautm.net",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate (_ssl.c:1011)>"
+   "error": "SSL 인증서 검증 실패 — 자기서명 인증서 (재시도 대상 아님)"
   },
   {
    "source": "한국기술지주회사협회 · 홈페이지 최신 공지",
@@ -363,7 +387,7 @@
    "url": "https://www.mss.go.kr/site/smba/ex/bbs/List.do?cbIdx=310",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error timed out>"
+   "error": "응답 시간 초과 (25.0초 무응답)"
   },
   {
    "source": "창업진흥원 · 사업·공모 공고",
@@ -380,15 +404,16 @@
   {
    "source": "중소벤처24 · 사업·공모 공고",
    "url": "https://portal.smes.go.kr/home/req/pbanc",
-   "ok": true,
-   "count": 8
+   "ok": false,
+   "count": 0,
+   "error": "렌더링 응답 시간 초과 (30초 무응답)"
   },
   {
    "source": "중소벤처기업진흥공단 · 홈페이지 최신 공지",
    "url": "https://www.kosmes.or.kr",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error timed out>"
+   "error": "응답 시간 초과 (25.0초 무응답)"
   },
   {
    "source": "소상공인시장진흥공단 · 홈페이지 최신 공지",
@@ -409,14 +434,14 @@
    "url": "https://start.kosmes.or.kr",
    "ok": false,
    "count": 0,
-   "error": "Page.goto: Timeout 30000ms exceeded.\nCall log:\nnavigating to \"https://start.kosmes.or.kr/\", waiting until \"domcontentloaded\"\n"
+   "error": "렌더링 응답 시간 초과 (30초 무응답)"
   },
   {
    "source": "한국벤처투자 · 사업·공모 공고",
    "url": "https://www.kvic.or.kr/notice/kvic-notice/investment-business-notice",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1011)>"
+   "error": "SSL 인증서 검증 실패 — 루트 인증서 확인 불가(중간 인증서 누락) (재시도 대상 아님)"
   },
   {
    "source": "한국벤처캐피탈협회 · 홈페이지 최신 공지",
@@ -429,7 +454,7 @@
    "url": "https://www.jointips.or.kr",
    "ok": false,
    "count": 0,
-   "error": "HTTPError: HTTP Error 403: "
+   "error": "HTTP 403 — 서버가 요청을 거부함(재시도 대상 아님)"
   },
   {
    "source": "한국엔젤투자협회 · 홈페이지 최신 공지",
@@ -449,58 +474,63 @@
    "url": "https://kesia.or.kr",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error [Errno -2] Name or service not known>"
+   "error": "DNS 조회 실패 — [Errno -2] Name or service not known"
   },
   {
    "source": "산업통상자원부 · 홈페이지 최신 공지",
    "url": "https://www.motie.go.kr",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error timed out>"
+   "error": "응답 시간 초과 (25.0초 무응답)"
   },
   {
    "source": "국토교통부 · 사업·공모 공고",
    "url": "https://www.molit.go.kr/USR/BORD0201/m_69/BRD.jsp",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error timed out>"
+   "error": "응답 시간 초과 (24.030940570999974초 무응답)"
   },
   {
    "source": "국토교통과학기술진흥원 · 홈페이지 최신 공지",
    "url": "https://www.kaia.re.kr",
-   "ok": true,
-   "count": 20
+   "ok": false,
+   "count": 0,
+   "error": "전체 실행 시간 예산(34분) 소진으로 시도 중단"
   },
   {
    "source": "한국산업단지공단 · 홈페이지 최신 공지",
    "url": "https://www.kicox.or.kr",
-   "ok": true,
-   "count": 4
+   "ok": false,
+   "count": 0,
+   "error": "전체 실행 시간 예산(34분) 소진으로 시도 중단"
   },
   {
    "source": "대한무역투자진흥공사 · 홈페이지 최신 공지",
    "url": "https://www.kotra.or.kr",
    "ok": false,
    "count": 0,
-   "error": "URLError: <urlopen error timed out>"
+   "error": "전체 실행 시간 예산(34분) 소진으로 시도 중단"
   },
   {
    "source": "한국산업기술시험원 · 홈페이지 최신 공지",
    "url": "https://www.ktl.re.kr",
-   "ok": true,
-   "count": 13
+   "ok": false,
+   "count": 0,
+   "error": "전체 실행 시간 예산 소진으로 렌더링 중단"
   },
   {
    "source": "한국국토정보공사 · 홈페이지 최신 공지",
    "url": "https://www.lx.or.kr",
-   "ok": true,
-   "count": 3
+   "ok": false,
+   "count": 0,
+   "error": "전체 실행 시간 예산 소진으로 렌더링 중단"
   },
   {
    "source": "한국토지주택공사 · 사업·공모 공고",
    "url": "https://www.lh.or.kr/board.es?mid=a10601010000&bid=0033",
-   "ok": true,
-   "count": 3
+   "ok": false,
+   "count": 0,
+   "error": "전체 실행 시간 예산(34분) 소진으로 시도 중단"
   }
  ],
  "clusters": [
@@ -528,18 +558,18 @@
   },
   {
    "name": "R&D·기술개발",
-   "count": 266,
-   "groups": 176,
+   "count": 270,
+   "groups": 179,
    "sources": {
-    "기관 홈페이지": 196,
+    "기관 홈페이지": 200,
     "기업마당": 70
    },
    "types": {
     "모집·공모": 156,
-    "기타공지": 68,
+    "기타공지": 71,
     "설명회·행사": 19,
     "입찰·용역": 11,
-    "시행계획": 6,
+    "시행계획": 7,
     "결과발표": 6
    },
    "keywords": [
@@ -553,14 +583,14 @@
   },
   {
    "name": "기술사업화·이전",
-   "count": 194,
+   "count": 196,
    "groups": 107,
    "sources": {
-    "기관 홈페이지": 181,
+    "기관 홈페이지": 183,
     "기업마당": 13
    },
    "types": {
-    "모집·공모": 83,
+    "모집·공모": 85,
     "입찰·용역": 46,
     "기타공지": 27,
     "결과발표": 25,
@@ -578,16 +608,16 @@
   },
   {
    "name": "창업·벤처",
-   "count": 509,
+   "count": 519,
    "groups": 192,
    "sources": {
-    "기관 홈페이지": 451,
+    "기관 홈페이지": 461,
     "기업마당": 58
    },
    "types": {
-    "모집·공모": 403,
-    "기타공지": 60,
-    "시행계획": 34,
+    "모집·공모": 410,
+    "기타공지": 62,
+    "시행계획": 35,
     "설명회·행사": 9,
     "입찰·용역": 2,
     "결과발표": 1
@@ -627,14 +657,14 @@
   },
   {
    "name": "농림·식품·해양",
-   "count": 503,
-   "groups": 320,
+   "count": 504,
+   "groups": 321,
    "sources": {
-    "기관 홈페이지": 365,
+    "기관 홈페이지": 366,
     "기업마당": 138
    },
    "types": {
-    "모집·공모": 218,
+    "모집·공모": 219,
     "기타공지": 149,
     "입찰·용역": 58,
     "결과발표": 36,
@@ -889,5 +919,10 @@
     "참여자"
    ]
   }
- ]
+ ],
+ "network": {
+  "retries": 31,
+  "recovered": 1,
+  "failed": 34
+ }
 }
