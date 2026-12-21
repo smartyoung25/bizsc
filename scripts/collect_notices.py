@@ -75,6 +75,13 @@ REQUEST_TIMEOUT_SEC = 25
 RENDER_TIMEOUT_MS = 30000
 # 재시도 횟수별 기본 대기 시간(초). 실제 대기 = base × 0.8~1.2 지터
 RETRY_BASE_SLEEPS = [2, 6, 15]
+# 타임아웃은 한 번 시도에 25~30초를 잡아먹어 재시도 비용이 크고, 응답이 안 오는 사이트는
+# 몇 초 뒤에도 대개 그대로다. 그래서 타임아웃은 1회만 더 시도하고, 연결 끊김·HTTP 429/5xx 처럼
+# 빨리 실패하는 일시 오류는 3회까지 재시도한다.
+TIMEOUT_MAX_RETRIES = 1
+RETRY_TIMEOUT_SEC = 20            # 재시도 때 쓰는 짧은 HTTP 타임아웃
+API_RETRY_TIMEOUT_SEC = 30        # 재시도 때 쓰는 짧은 API 타임아웃
+RENDER_RETRY_TIMEOUT_MS = 25000   # 재시도 때 쓰는 짧은 렌더링 타임아웃
 # 일시적 오류로 보고 재시도할 HTTP 상태 코드 (400~499 중 408·425·429만)
 RETRY_HTTP_CODES = {408, 425, 429, 500, 502, 503, 504}
 MAX_RETRY_AFTER_SEC = 60
@@ -98,7 +105,7 @@ def _budget_left():
 
 def _retries_allowed():
     """실행 뒷부분에는 재시도를 접어 남은 기관을 최소 한 번씩은 시도할 수 있게 한다."""
-    return _START_AT is None or (time.monotonic() - _START_AT) < RUN_BUDGET_SEC * 0.65
+    return _START_AT is None or (time.monotonic() - _START_AT) < RUN_BUDGET_SEC * 0.6
 
 
 class PermanentHTTPError(RuntimeError):
@@ -180,7 +187,7 @@ def classify_http_error(e, timeout=None):
     if isinstance(cand, (TimeoutError, socket.timeout)):
         if getattr(cand, "errno", None) is not None:
             return True, f"연결 시간 초과 (Errno {cand.errno}: {cand.strerror or _short(cand)})", None
-        return True, (f"응답 시간 초과 ({timeout}초 무응답)" if timeout else "응답 시간 초과"), None
+        return True, (f"응답 시간 초과 ({float(timeout):g}초 무응답)" if timeout else "응답 시간 초과"), None
     if isinstance(cand, http.client.RemoteDisconnected):
         return True, "연결 끊김 — 서버가 응답 없이 연결을 닫음(RemoteDisconnected)", None
     if isinstance(cand, ConnectionRefusedError):
@@ -282,6 +289,7 @@ def _http_get(url, timeout=REQUEST_TIMEOUT_SEC, retries=None):
         max_retries = len(RETRY_BASE_SLEEPS) if _retries_allowed() else 0
     else:
         max_retries = max(0, int(retries))
+    cap = max_retries
     last_msg = "알 수 없는 오류"
     tries = 0
     for attempt in range(max_retries + 1):
@@ -290,7 +298,8 @@ def _http_get(url, timeout=REQUEST_TIMEOUT_SEC, retries=None):
             if not tries:
                 raise RuntimeError(f"전체 실행 시간 예산({RUN_BUDGET_SEC // 60}분) 소진으로 시도 중단")
             raise RuntimeError(f"{last_msg} — 전체 실행 시간 예산({RUN_BUDGET_SEC // 60}분) 소진으로 중단")
-        eff_timeout = max(3.0, min(float(timeout), remaining - 2))
+        base_timeout = float(timeout) if attempt == 0 else min(float(timeout), RETRY_TIMEOUT_SEC)
+        eff_timeout = max(3.0, min(base_timeout, remaining - 2))
         tries += 1
         try:
             res = _open_once(url, eff_timeout)
@@ -305,13 +314,15 @@ def _http_get(url, timeout=REQUEST_TIMEOUT_SEC, retries=None):
             raise RuntimeError(str(e)) from None
         except TransientHTTPError as e:
             last_msg = str(e)
-            if attempt >= max_retries:
+            if "시간 초과" in last_msg:
+                cap = min(cap, TIMEOUT_MAX_RETRIES)
+            if attempt >= cap:
                 break
             wait = _retry_delay(attempt, e.retry_after)
             if _budget_left() - wait <= 3:
                 break
             RETRY_STATS["retries"] += 1
-            log(f"  [재시도 {attempt + 1}/{max_retries}] {host}: {last_msg} → {wait}초 후 다시 시도")
+            log(f"  [재시도 {attempt + 1}/{cap}] {host}: {last_msg} → {wait}초 후 다시 시도")
             time.sleep(wait)
     RETRY_STATS["failed"] += 1
     suffix = f" (재시도 {tries - 1}회 포함 총 {tries}회 시도 후 실패)" if tries > 1 else ""
@@ -325,12 +336,14 @@ def http_get_json(url, timeout=REQUEST_TIMEOUT_SEC, retries=None):
         max_retries = len(RETRY_BASE_SLEEPS) if _retries_allowed() else 0
     else:
         max_retries = max(0, int(retries))
+    cap = max_retries
     last_msg = "알 수 없는 오류"
     tries = 0
     for attempt in range(max_retries + 1):
         tries += 1
+        req_timeout = float(timeout) if attempt == 0 else min(float(timeout), API_RETRY_TIMEOUT_SEC)
         try:
-            body, _ = http_get(url, timeout, retries=0)
+            body, _ = http_get(url, req_timeout, retries=0)
         except RuntimeError as e:
             last_msg = str(e)
         else:
@@ -343,7 +356,9 @@ def http_get_json(url, timeout=REQUEST_TIMEOUT_SEC, retries=None):
                     RETRY_STATS["recovered"] += 1
                     log(f"  [복구] {host}: {attempt}회 재시도 끝에 JSON 응답 수신")
                 return data
-        if attempt >= max_retries:
+        if "시간 초과" in last_msg:
+            cap = min(cap, TIMEOUT_MAX_RETRIES)
+        if attempt >= cap:
             break
         if "재시도 대상 아님" in last_msg or last_msg.startswith("DNS 조회 실패"):
             break
@@ -351,7 +366,7 @@ def http_get_json(url, timeout=REQUEST_TIMEOUT_SEC, retries=None):
         if _budget_left() - wait <= 3:
             break
         RETRY_STATS["retries"] += 1
-        log(f"  [재시도 {attempt + 1}/{max_retries}] {host}: {last_msg} → {wait}초 후 다시 시도")
+        log(f"  [재시도 {attempt + 1}/{cap}] {host}: {last_msg} → {wait}초 후 다시 시도")
         time.sleep(wait)
     raise RuntimeError(f"{last_msg} (총 {tries}회 시도 후 실패)")
 
@@ -788,7 +803,7 @@ class Renderer:
                 return f"렌더링 연결 실패 — {code}"
             return f"렌더링 오류 — {code}"
         if "Timeout" in text and "exceeded" in text:
-            return f"렌더링 응답 시간 초과 ({int(timeout_ms // 1000)}초 무응답)"
+            return f"렌더링 응답 시간 초과 ({int(round(timeout_ms / 1000))}초 무응답)"
         clean = re.sub(r"\s+", " ", text)[:120]
         return f"{type(e).__name__}: {clean}"
 
@@ -804,6 +819,7 @@ class Renderer:
         timeout = timeout or RENDER_TIMEOUT_MS
         host = urllib.parse.urlsplit(url).hostname or "(호스트 없음)"
         max_retries = len(RETRY_BASE_SLEEPS) if _retries_allowed() else 0
+        cap = max_retries
         last_msg = "렌더링 실패"
         tries = 0
         for attempt in range(max_retries + 1):
@@ -812,7 +828,8 @@ class Renderer:
                 if not tries:
                     raise RuntimeError("전체 실행 시간 예산 소진으로 렌더링 중단")
                 break
-            eff = int(max(5000.0, min(float(timeout), (remaining - 2) * 1000)))
+            base_timeout = float(timeout) if attempt == 0 else min(float(timeout), RENDER_RETRY_TIMEOUT_MS)
+            eff = int(max(5000.0, min(base_timeout, (remaining - 2) * 1000)))
             tries += 1
             try:
                 page.goto(url, wait_until="domcontentloaded", timeout=eff)
@@ -825,13 +842,15 @@ class Renderer:
                 if self._render_error_is_permanent(e):
                     last_msg += " (재시도 대상 아님)"
                     break
-                if attempt >= max_retries:
+                if "시간 초과" in last_msg:
+                    cap = min(cap, TIMEOUT_MAX_RETRIES)
+                if attempt >= cap:
                     break
                 wait = _retry_delay(attempt)
                 if _budget_left() - wait <= 5:
                     break
                 RETRY_STATS["retries"] += 1
-                log(f"  [재시도 {attempt + 1}/{max_retries}] {host}: {last_msg} → {wait}초 후 다시 시도")
+                log(f"  [재시도 {attempt + 1}/{cap}] {host}: {last_msg} → {wait}초 후 다시 시도")
                 time.sleep(wait)
         RETRY_STATS["failed"] += 1
         suffix = f" (총 {tries}회 시도 후 실패)" if tries > 1 else ""
